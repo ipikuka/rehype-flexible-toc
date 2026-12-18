@@ -19,11 +19,15 @@ This package is a **[unified][unified]** (**[rehype][rehype]**) plugin **to expo
 
 **[unified][unified]** transforms content through abstract syntax trees (ASTs). **[remark][remark]** works with Markdown using **[mdast][mdast]**, and **[rehype][rehype]** works with HTML using **[hast][hast]**. Markdown is parsed with **[micromark][micromark]**.
 
+**`rehype-flexible-toc`** also exports `generateTocItemsFromHast` to generate TOC items directly from a HAST tree without requiring a Unified processor or a VFile.
+
 **This plugin finds heading elements (`h1` through `h6`) in hast and generates TOC items using the IDs already assigned to the headings.** It neither generates IDs nor changes the syntax tree.
 
 ## When should I use this?
 
 **`rehype-flexible-toc`** is useful when you want a table of contents from the HTML syntax tree, for example when rendering the TOC outside the document or when preceding rehype plugins have already changed the headings or assigned their IDs.
+
+The TOC can be obtained via `file.data`, an option reference array, or the direct `generateTocItemsFromHast` utility.
 
 It is the HAST-based sibling of [`remark-flexible-toc`][remark-flexible-toc]. Both plugins expose TOC items instead of inserting a TOC element into the document. They have similar options, item structures and numbering rules.
 
@@ -43,7 +47,7 @@ yarn add rehype-flexible-toc
 
 ## Usage
 
-### Using with rehype-flexible-slug (recommended)
+### The first way of getting TOC via file.data
 
 [`rehype-flexible-slug`][rehype-flexible-slug] ([npm][rehype-flexible-slug-npm]) is the recommended complementary plugin for assigning heading IDs to use with **`rehype-flexible-toc`**.
 
@@ -139,90 +143,6 @@ The TOC is accessible via `file.data.toc`:
 
 By default the first level headings are skipped, as in `remark-flexible-toc`. Set `skipLevels: []` to include them.
 
-#### With a dynamic prefix
-
-You can configure `rehype-flexible-slug` with a function as a prefix, for example:
-
-```js
-.use(rehypeFlexibleSlug, {
-  prefix: (node) => {
-    const source = node.properties.dataSource;
-    return typeof source === "string" ? `${source}-` : "";
-  },
-})
-.use(rehypeFlexibleToc)
-```
-
-Whatever ID the preceding plugin assigns, **`rehype-flexible-toc`** uses it exactly as it is. It does not need to know the prefix function or the source of the heading.
-
-### Using with rehype-slug
-
-`rehype-flexible-slug` is recommended but not required. You can also use [`rehype-slug`][rehype-slug] or any other plugin assigning IDs to heading elements.
-
-```js
-import rehypeSlug from "rehype-slug";
-import rehypeFlexibleToc from "rehype-flexible-toc";
-
-// In your rehype processing:
-processor.use(rehypeSlug, { prefix: "article-" }).use(rehypeFlexibleToc);
-```
-
-Manually assigned IDs work without either slug plugin. Neither of these heading ID plugins is a runtime dependency of `rehype-flexible-toc`.
-
-### Plugin ordering
-
-Use a heading ID plugin before **`rehype-flexible-toc`**, and use [`rehype-autolink-headings`][rehype-autolink-headings] after it if you want heading permalinks:
-
-```js
-rehypePlugins: [rehypeFlexibleSlug, rehypeFlexibleToc, rehypeAutolinkHeadings];
-```
-
-The TOC describes the HAST at the moment the plugin runs. Any changes made to the heading text or IDs after that point are not reflected in the already generated TOC. In particular, if a preceding plugin adds permalink text or markup, that content is part of the heading being read. There is no special permalink detection or prediction of subsequent transformations.
-
-### Differences from remark-flexible-toc
-
-> **remark-flexible-toc may predict heading IDs. rehype-flexible-toc reads already assigned heading IDs.**
-
-| Feature                        | [`remark-flexible-toc`][remark-flexible-toc] | `rehype-flexible-toc`                       |
-| ------------------------------ | -------------------------------------------- | ------------------------------------------- |
-| AST                            | mdast                                        | hast                                        |
-| Heading nodes                  | Markdown Heading nodes                       | HTML `h1`–`h6` elements                     |
-| Heading IDs                    | Existing or generated IDs                    | Existing IDs only                           |
-| Slug generation                | Supported                                    | Not performed                               |
-| Prefix option                  | String or function                           | Not applicable                              |
-| Headings without IDs           | Can receive generated TOC hrefs              | Excluded from the TOC                       |
-| Heading content                | mdast phrasing content                       | hast element content                        |
-| Heading metadata               | `node.data.hProperties`                      | `node.properties`                           |
-| Parent identification          | mdast node type                              | HAST tagName or node type                   |
-| Remark transformations         | Those preceding the plugin                   | Reflected in the input HAST                 |
-| Rehype transformations         | Not visible                                  | Those preceding the plugin                  |
-| HTML headings                  | Limited to supported mdast representations   | Supported when represented as HAST elements |
-| Slug algorithm synchronization | May be necessary                             | Not necessary                               |
-
-The packages are complementary, not competing alternatives. Use `remark-flexible-toc` when you need a TOC at the Markdown stage. Use `rehype-flexible-toc` when you need a TOC from the actual HTML syntax tree and its assigned heading IDs.
-
-#### Why there is no prefix option
-
-The absence of a `prefix` option is an intentional design decision, not a missing feature. **`rehype-flexible-toc`** does not generate heading IDs. Prefixing an existing ID when creating the TOC would risk producing an href that no longer matches its heading.
-
-For static or dynamic ID prefixes, configure `rehype-flexible-slug` or another heading ID plugin before this plugin. Separating the responsibilities makes the TOC predictable and removes the need to synchronize slug algorithms.
-
-#### Why headings without IDs are excluded
-
-A navigable TOC item needs an existing anchor target. The plugin intentionally excludes headings without usable IDs rather than inventing hrefs, generating IDs or modifying the HAST.
-
-For example:
-
-```html
-<h1 id="article">Article</h1>
-<h2>Introduction</h2>
-<h2 id="conclusion">Conclusion</h2>
-```
-
-With `skipLevels: []`, the TOC includes Article and Conclusion but excludes Introduction. With the default options it only includes Conclusion, because the first level is skipped.
-
-Use `rehype-flexible-slug` or another heading ID plugin first if you want the Introduction heading to have a TOC entry. An ID is considered usable when it is a nonempty string with at least one non-whitespace character. Existing usable IDs are preserved exactly (including casing, Unicode, spaces and duplicate IDs); they are not normalized, encoded, prefixed or made unique. The caller is responsible for the validity and uniqueness of assigned HTML IDs.
-
 ### The second way of getting TOC via a reference array in the options
 
 You can also provide an array reference to the plugin.
@@ -271,6 +191,144 @@ console.log(file.data.toc);
 
 This is also suitable for use with [`unified-ast-transform`](https://www.npmjs.com/package/unified-ast-transform), which accepts initialized transformers rather than plugins.
 
+### Using with HTML directly
+
+Unlike a Markdown-stage TOC, **`rehype-flexible-toc`** can collect headings from an HTML document or fragment without a Markdown parser. For example:
+
+```js
+import { unified } from "unified";
+import rehypeParse from "rehype-parse";
+import rehypeFlexibleToc from "rehype-flexible-toc";
+import rehypeStringify from "rehype-stringify";
+
+const html = '<h2 id="intro">Introduction</h2><h2 id="usage">Usage</h2>';
+
+const file = await unified()
+  .use(rehypeParse, { fragment: true })
+  .use(rehypeFlexibleToc)
+  .use(rehypeStringify)
+  .process(html);
+
+console.log(file.data.toc);
+```
+
+The TOC contains the hrefs `#intro` and `#usage`. The existing IDs and the HTML remain unchanged. No heading ID plugin is needed for this example.
+
+## Heading ID compatibility
+
+### Compatible heading ID plugins
+
+Unlike `remark-flexible-toc`, the plugin does not need to match a slug generation algorithm. Any preceding plugin that assigns usable IDs to HAST heading elements is compatible.
+
+| Plugin or mechanism                              | Compatibility with `rehype-flexible-toc`                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| [**rehype-flexible-slug**][rehype-flexible-slug] | **Recommended.** Supports customizable string and function prefixes, duplicate heading texts and footnote-aware slug generation. |
+| [rehype-slug][rehype-slug]                       | Compatible. All assigned IDs are used as they are.                                                                               |
+| Custom or manually assigned IDs                  | Compatible, provided the IDs exist in the HAST before the TOC is generated.                                                      |
+
+### Using with rehype-flexible-slug
+
+[`rehype-flexible-slug`][rehype-flexible-slug] is recommended for assigning heading IDs, including static and dynamic prefixes and ordinary Markdown headings with footnote references. The [first usage example](#the-first-way-of-getting-toc-via-filedata) shows the two plugins together without any prefix.
+
+#### Using a string prefix
+
+```js
+.use(rehypeFlexibleSlug, { prefix: "article-" })
+.use(rehypeFlexibleToc)
+```
+
+For example, a heading assigned the ID `article-installation` gets the TOC href `#article-installation`. Only the heading ID plugin receives the prefix.
+
+#### Using a function prefix
+
+You can configure `rehype-flexible-slug` with a function as a prefix, for example:
+
+```js
+.use(rehypeFlexibleSlug, {
+  prefix: (node) => {
+    const source = node.properties.dataSource;
+    return typeof source === "string" ? `${source}-` : "";
+  },
+})
+.use(rehypeFlexibleToc)
+```
+
+Whatever ID the preceding plugin assigns, **`rehype-flexible-toc`** uses it exactly as it is. It does not need to know the prefix function or the source of the heading.
+
+### Using with rehype-slug
+
+`rehype-flexible-slug` is recommended but not required. You can also use [`rehype-slug`][rehype-slug] or any other plugin assigning IDs to heading elements.
+
+```js
+import rehypeSlug from "rehype-slug";
+import rehypeFlexibleToc from "rehype-flexible-toc";
+
+// In your rehype processing:
+processor.use(rehypeSlug, { prefix: "article-" }).use(rehypeFlexibleToc);
+```
+
+Manually assigned IDs work without either slug plugin. Neither of these heading ID plugins is a runtime dependency of `rehype-flexible-toc`.
+
+### Plugin ordering
+
+Use a heading ID plugin before **`rehype-flexible-toc`**, and use [`rehype-autolink-headings`][rehype-autolink-headings] after it if you want heading permalinks:
+
+```js
+processor.use(rehypeFlexibleSlug).use(rehypeFlexibleToc).use(rehypeAutolinkHeadings);
+```
+
+The TOC describes the HAST at the moment the plugin runs. Any changes made to the heading text or IDs after that point are not reflected in the already generated TOC. In particular, if a preceding plugin adds permalink text or markup, that content is part of the heading being read. There is no special permalink detection or prediction of subsequent transformations.
+
+### Headings with footnote references
+
+The plugin reads the ID already assigned to a heading that contains a generated footnote reference. It does not include the reference number in the TOC label or rich content. For example, both `rehype-slug` and `rehype-flexible-slug` may assign IDs to such headings, but those IDs need not be identical. The TOC href follows the actual ID assigned by whichever plugin is used.
+
+## Differences from remark-flexible-toc
+
+> **remark-flexible-toc may predict heading IDs. rehype-flexible-toc reads already assigned heading IDs.**
+
+| Feature                        | [`remark-flexible-toc`][remark-flexible-toc] | `rehype-flexible-toc`                       |
+| ------------------------------ | -------------------------------------------- | ------------------------------------------- |
+| AST                            | mdast                                        | hast                                        |
+| Heading nodes                  | Markdown Heading nodes                       | HTML `h1`–`h6` elements                     |
+| Heading IDs                    | Uses existing IDs or predicts generated IDs  | Existing IDs only                           |
+| Slug generation                | For TOC hrefs                                | Not performed                               |
+| Prefix option                  | String or function                           | Not applicable                              |
+| Headings without IDs           | Can receive generated TOC hrefs              | Excluded from the TOC                       |
+| Heading content                | mdast phrasing content                       | hast element content                        |
+| Heading metadata               | `node.data.hProperties`                      | `node.properties`                           |
+| Parent identification          | mdast node type                              | HAST tagName or node type                   |
+| Remark transformations         | Those preceding the plugin                   | Reflected in the input HAST                 |
+| Rehype transformations         | Not visible                                  | Those preceding the plugin                  |
+| HTML headings                  | Only mdast Heading nodes                     | Supported when represented as HAST elements |
+| Slug algorithm synchronization | May be necessary                             | Not necessary                               |
+
+The packages are complementary, not competing alternatives. Use `remark-flexible-toc` when you need a TOC at the Markdown stage. Use `rehype-flexible-toc` when you need a TOC from the actual HTML syntax tree and its assigned heading IDs.
+
+### Why there is no prefix option
+
+The absence of a `prefix` option is an intentional design decision, not a missing feature. **`rehype-flexible-toc`** does not generate heading IDs. Prefixing an existing ID when creating the TOC would risk producing an href that no longer matches its heading.
+
+For static or dynamic ID prefixes, configure `rehype-flexible-slug` or another heading ID plugin before this plugin. Separating the responsibilities makes the TOC predictable and removes the need to synchronize slug algorithms.
+
+### Why headings without IDs are excluded
+
+A navigable TOC item needs an existing anchor target. The plugin intentionally excludes headings without usable IDs rather than inventing hrefs, generating IDs or modifying the HAST.
+
+For example:
+
+```html
+<h1 id="article">Article</h1>
+<h2>Introduction</h2>
+<h2 id="conclusion">Conclusion</h2>
+```
+
+With `skipLevels: []`, the TOC includes Article and Conclusion but excludes Introduction. With the default options it only includes Conclusion, because the first level is skipped.
+
+Use `rehype-flexible-slug` or another heading ID plugin first if you want the Introduction heading to have a TOC entry. An ID is considered usable when it is a nonempty string with at least one non-whitespace character. Existing usable IDs are preserved exactly (including casing, Unicode, spaces and duplicate IDs); they are not normalized, encoded, prefixed or made unique. The caller is responsible for the validity and uniqueness of assigned HTML IDs.
+
+Both plugins can be used in the same pipeline when you need TOCs at both stages. Use different `tocName` values if you want to keep both results in the same VFile.
+
 ## Options
 
 ```ts
@@ -303,7 +361,7 @@ All options are optional.
 | `after`          | Not provided | Section after which collection starts          |
 | `callback`       | Not provided | Callback for inspecting or modifying TOC items |
 
-#### `tocName`
+### `tocName`
 
 It is a string option indicating the key name used to attach the TOC to `file.data`. By default it is `"toc"`.
 
@@ -313,15 +371,15 @@ It is a string option indicating the key name used to attach the TOC to `file.da
 
 Now the TOC is accessible via `file.data.myToc`.
 
-#### `tocRef`
+### `tocRef`
 
 It is an array of reference option for getting the TOC from the plugin. If the array is not empty, it is emptied by the plugin before filling it with the new items.
 
-#### `maxDepth`
+### `maxDepth`
 
 It is a number option for indicating the max heading depth to include in the TOC. By default it is `6` (no level restriction). The option is inclusive, e.g. `maxDepth: 3` includes level three headings.
 
-#### `skipLevels`
+### `skipLevels`
 
 It is an array option to indicate the heading levels to be skipped. By default it is `[1]` since the first level heading is not expected to be in the TOC.
 
@@ -331,7 +389,7 @@ It is an array option to indicate the heading levels to be skipped. By default i
 
 Now the TOC consists only of third level headings.
 
-#### `includeParents`
+### `includeParents`
 
 It uses a [`unist-util-is`][unist-util-is] compatible `Test` to allow headings that are immediate children of certain nodes. The option has no default restriction.
 
@@ -343,7 +401,7 @@ It uses a [`unist-util-is`][unist-util-is] compatible `Test` to allow headings t
 
 Now only headings whose immediate parent is the root or a `section` element are allowed. A string test checks the actual node type (for example `"root"` or `"element"`), not the tag name. Use an object or a function to test the tag name of an element.
 
-#### `skipParents`
+### `skipParents`
 
 It uses a `unist-util-is` compatible `Test` to disallow headings that are immediate children of certain nodes. The option has no default restriction.
 
@@ -355,7 +413,7 @@ It uses a `unist-util-is` compatible `Test` to disallow headings that are immedi
 
 If `includeParents` and `skipParents` match the same parent, `skipParents` wins. The root can also be skipped. The filters receive the actual immediate parent node; indexes and ancestor arguments are not passed to their callbacks. Treat input nodes as read-only.
 
-#### `exclude`
+### `exclude`
 
 It is a string or string[] option. The plugin wraps the string, or the alternatives joined by `|`, in `new RegExp('^(' + value + ')$', 'i')`. Headings whose extracted text matches this regular expression are excluded.
 
@@ -365,7 +423,7 @@ It is a string or string[] option. The plugin wraps the string, or the alternati
 
 This excludes Introduction and Footnotes, regardless of casing, but not Introduction guide. The matching is based on text, not ID. Use regular expression escaping if you want to match literal metacharacters.
 
-#### `after`
+### `after`
 
 It is a string option for indicating a heading section after which the TOC items will be generated. The first heading matching the anchored, case-insensitive regular expression within the allowed parents is used. That heading and its following deeper headings are excluded. Collection starts at the next parent-allowed heading of the same or a shallower depth and continues with subsequent headings.
 
@@ -377,7 +435,7 @@ It is a string option for indicating a heading section after which the TOC items
 
 The section boundaries are determined before checking the heading ID, level or exclude filter. Thus, a heading without an ID can mark the start or end of the section without itself being included in the TOC. If the matching section is not found, or no heading follows the end of the section, the TOC is empty.
 
-#### `callback`
+### `callback`
 
 It is a callback function `callback?: (toc: TocItem[]) => undefined;` which takes the TOC items as an argument. It is useful for logging or modifying the TOC. The callback can mutate the items before they are exposed via `file.data` and `tocRef`.
 
@@ -389,7 +447,7 @@ It is a callback function `callback?: (toc: TocItem[]) => undefined;` which take
 })
 ```
 
-## A Table of Content (TOC) Item
+## A Table of Contents (TOC) Item
 
 ```ts
 import type { ElementContent, Properties } from "hast";
@@ -409,11 +467,38 @@ type TocItem = {
 };
 ```
 
+### Rich heading content
+
 The `value` is the concatenation of the text nodes in the heading, without normalizing whitespace, including the text within strong, emphasis, inline code and links. Image alt text, comments and generated footnote reference labels are not included, as in `rehype-flexible-slug`. This is HAST text, not browser-rendered text or an accessibility name.
 
 The `content` keeps the rich HAST content of the heading, including inline elements and images. Anchor elements are unwrapped to prevent nested links; generated footnote references (`a` elements with `dataFootnoteRef`) are omitted with their descendants. An enclosing element such as `sup` is preserved even if it becomes empty. Position information of the copied AST nodes is removed. The content is cloned, so mutating it does not mutate the heading in the HAST.
 
+For example, the HTML heading:
+
+```html
+<h2 id="installation"><strong>Installation</strong> <a href="/guide">guide</a></h2>
+```
+
+has `value: "Installation guide"` and the following `content`:
+
+```js
+[
+  {
+    type: "element",
+    tagName: "strong",
+    properties: {},
+    children: [{ type: "text", value: "Installation" }],
+  },
+  { type: "text", value: " " },
+  { type: "text", value: "guide" },
+];
+```
+
+The formatting is preserved in the copied syntax tree while the original link is unwrapped. Use `value` for a plain-text label or render `content` with an appropriate HAST renderer. This normalization is not sanitization.
+
 The `data` contains a clone of the heading's `properties`, including its existing ID. Both the properties and the rich content are independently cloned using native `structuredClone`. The input must have structured-cloneable data in the copied content and properties.
+
+### Regional table of contents
 
 The `parent` identifies the immediate parent. It is `"root"` for the HAST root, the actual `tagName` for an HTML element, or the node type for a supported extension node. The `parentPath` identifies the exact structural parent by child indexes from the input HAST root. A heading whose immediate parent is the root has `parentPath: []`. For example, if a heading is inside the second root child, its parent path is `[1]`; if its parent is inside the first child of that node, the path is `[1, 0]`. All original child indexes (including text and comments) are counted. The filters do not renumber or rebase these paths.
 
@@ -426,7 +511,27 @@ Consider the following HTML fragment:
 </section>
 ```
 
-The corresponding `parent` and `parentPath` values are `"section"` and `[0]` for Section A, and `"div"` and `[0, 1]` for Section B. Regional TOCs can be implemented using `parentPath`.
+The corresponding `parent` and `parentPath` values are `"section"` and `[0]` for Section A, and `"div"` and `[0, 3]` for Section B. The indented HTML contains whitespace text nodes, which count as child indexes. With no intervening whitespace text nodes, the div would be at `[0, 1]`.
+
+You can collect the items belonging to the first root child, including any nested parents inside it, without changing the original numbering:
+
+```js
+const tocItems = generateTocItemsFromHast(tree);
+const regionalToc = tocItems.filter(({ parentPath }) => parentPath[0] === 0);
+```
+
+This uses structural paths rather than heading text or IDs, which is useful when different regions contain headings with the same title.
+
+### Custom and duplicate heading IDs
+
+Say a heading ID plugin (or the author) has assigned the same ID to two headings:
+
+```html
+<h2 id="section">Section A</h2>
+<h2 id="section">Section B</h2>
+```
+
+Both TOC items have `href: "#section"`. The plugin does not invent a different ID or modify the HTML to make the targets unique. If the IDs are not unique, the caller or a preceding heading-ID plugin should fix the HAST before generating the TOC. Duplicate heading texts with distinct existing IDs, on the other hand, naturally produce distinct TOC hrefs.
 
 ## Numbering for Ordered Table of Contents (TOC)
 
@@ -441,6 +546,20 @@ The TOC is a flat array, in document order. Just like `remark-flexible-toc`, the
 | h4      | `[1, 2, 1, 1]` |
 
 It is up to you how to present the numbering, for example using `numbering.slice(1).join(".")` if the first level is reserved for the article heading.
+
+### Rendering the table of contents
+
+Both plain and numbered navigation can be derived from the flat TOC array. For example, when level one is reserved for the article heading:
+
+```js
+const links = tocItems.map(({ href, value, numbering }) => ({
+  href,
+  label: value,
+  numberedLabel: `${numbering.slice(1).join(".")} ${value}`,
+}));
+```
+
+Use these values with your application's link components, or use `content` with an appropriate syntax-tree renderer if you want to preserve inline formatting. Validate the hrefs and escape or sanitize untrusted content when rendering. The plugin does not render navigation markup.
 
 ## Syntax tree
 
@@ -538,11 +657,11 @@ I also build low-level utilities and plugins for the Unified ecosystem that can 
 - [`unified-log-tree`](https://www.npmjs.com/package/unified-log-tree)
   – Unified plugin to log abstract syntax trees (ASTs) for debugging without mutating.
 - [`mdast-util-compose`](https://www.npmjs.com/package/mdast-util-compose)
-  – Mdast utility to compose trees from multiple sources.
+  – Mdast utility to compose multiple independent trees into a single mutable tree without mutating the original trees.
 - [`hast-util-compose`](https://www.npmjs.com/package/hast-util-compose)
-  – Hast utility to compose trees from multiple sources.
+  – Hast utility to compose multiple independent trees into a single mutable tree without mutating the original trees.
 - [`unified-ast-transform`](https://www.npmjs.com/package/unified-ast-transform)
-  – Unified utility to run initialized transformers without a processor.
+  – Utility to transform syntax trees with Unified-compatible transformers, without a processor.
 
 ## License
 
