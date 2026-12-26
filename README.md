@@ -448,9 +448,9 @@ It is a boolean option for MDX. The value of an expression in a heading, like `#
 
 | Heading | `value` by default | `value` with the option | `href` |
 | --- | --- | --- | --- |
-| `## Hi {name}` | `"Hi "` | `"Hi {name}"` | `#hi-name` |
+| `## Hi {name}` | `"Hi"` | `"Hi {name}"` | `#hi-name` |
 | `## {frontmatter.title}` | `""` | `"{frontmatter.title}"` | `#frontmattertitle` |
-| `## Hi {/* comment */}` | `"Hi "` | `"Hi "` | `#hi-` |
+| `## Hi {/* comment */}` | `"Hi"` | `"Hi"` | `#hi-` |
 
 - The `href` is always the ID of the heading, so use the option of the same name in `rehype-flexible-slug` too. Without it, a heading that is only an expression may have an empty ID, and it is not in the TOC.
 - It keeps the code of the expression, not its value. If you need the value, wrap both plugins with [`unified-mdx-expression-values`](https://www.npmjs.com/package/unified-mdx-expression-values).
@@ -490,7 +490,7 @@ type TocItem = {
 
 ### Rich heading content
 
-The `value` is the concatenation of the text nodes in the heading, without normalizing whitespace, including the text within strong, emphasis, inline code and links. Image alt text, comments and generated footnote reference labels are not included, as in `rehype-flexible-slug`. This is HAST text, not browser-rendered text or an accessibility name.
+The `value` is the concatenation of the text nodes in the heading, without normalizing whitespace except trimming the ends, including the text within strong, emphasis, inline code and links. Image alt text, comments and generated footnote reference labels are not included, as in `rehype-flexible-slug`. This is HAST text, not browser-rendered text or an accessibility name.
 
 The `content` keeps the rich HAST content of the heading, including inline elements and images. Anchor elements are unwrapped to prevent nested links; generated footnote references (`a` elements with `dataFootnoteRef`) are omitted with their descendants. An enclosing element such as `sup` is preserved even if it becomes empty. Position information of the copied AST nodes is removed. The content is cloned, so mutating it does not mutate the heading in the HAST.
 

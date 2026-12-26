@@ -36,13 +36,14 @@ const keepExpressionsAsText = true;
 describe("keepExpressionsAsText", () => {
   // ******************************************
   it.each([
-    ["## Hi {name}", "Hi ", "Hi {name}"],
+    ["## Hi {name}", "Hi", "Hi {name}"],
     ["## {frontmatter.title}", "", "{frontmatter.title}"],
-    ["## **{a}** and _{b}_", " and ", "{a} and {b}"],
-    ["## Hi {/* comment */}", "Hi ", "Hi "],
-    ["## Hi {}", "Hi ", "Hi "],
+    ["## **{a}** and _{b}_", "and", "{a} and {b}"],
+    ["## Hi {/* comment */}", "Hi", "Hi"],
+    ["## Hi {}", "Hi", "Hi"],
     ["## Plain", "Plain", "Plain"],
-    ["## Hi <Comp />", "Hi ", "Hi "],
+    ["## Hi <Comp />", "Hi", "Hi"],
+    ["## <Comp /> Hi", "Hi", "Hi"],
   ])("%s", async (source, byDefault, withOption) => {
     const values = async (options?: FlexibleTocOptions) =>
       (await getToc(source, options)).map((item) => item.value);

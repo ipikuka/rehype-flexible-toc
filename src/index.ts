@@ -90,7 +90,8 @@ function headingText(node: Element, keepExpressionsAsText: boolean): string {
     if (keepExpressionsAsText) value += expressionText(child);
     return;
   });
-  return value;
+  // a space is left at the ends if an expression, a component or a footnote label is not in the text
+  return value.trim();
 }
 
 /** Normalize already cloned content in place. Links are unwrapped, not serialized. */
