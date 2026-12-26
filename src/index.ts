@@ -1,5 +1,6 @@
 import type { Plugin } from "unified";
 import type { Element, ElementContent, Nodes, Properties, Root, RootContent } from "hast";
+import type { Node } from "unist";
 import type { VFile } from "vfile";
 import { headingRank } from "hast-util-heading-rank";
 import { convert, type Test } from "unist-util-is";
@@ -31,6 +32,7 @@ export type TocItem = {
  * skipParents — disallow headings to be children of certain nodes; internally uses unist-util-is Test
  * exclude — headings to skip, wrapped in new RegExp('^(' + value + ')$', 'i')
  * after — heading section after which the TOC items will be generated
+ * keepExpressionsAsText (default: false) — in MDX, keep the code of the expressions in the headings, like {name}, as text in the value
  * callback — a callback function to take the array of toc items as an argument
  */
 export type FlexibleTocOptions = {
@@ -42,12 +44,19 @@ export type FlexibleTocOptions = {
   skipParents?: Test;
   exclude?: string | string[];
   after?: string;
+  keepExpressionsAsText?: boolean;
   callback?: (toc: TocItem[]) => undefined;
 };
 
 export type GenerateTocItemsOptions = Pick<
   FlexibleTocOptions,
-  "maxDepth" | "skipLevels" | "includeParents" | "skipParents" | "exclude" | "after"
+  | "maxDepth"
+  | "skipLevels"
+  | "includeParents"
+  | "skipParents"
+  | "exclude"
+  | "after"
+  | "keepExpressionsAsText"
 >;
 
 function isFootnoteReference(node: Nodes): boolean {
@@ -58,12 +67,27 @@ function isFootnoteReference(node: Nodes): boolean {
   );
 }
 
-function headingText(node: Element): string {
+// the node of an MDX expression is not in the types of hast
+interface MdxTextExpression extends Node {
+  type: "mdxTextExpression";
+  value: string;
+  data?: { estree?: { body: unknown[] } };
+}
+
+const isExpression = (node: Node): node is MdxTextExpression =>
+  node.type === "mdxTextExpression";
+
+// the code of an expression as text, like "{name}"; nothing for the empty ones and the comments
+const expressionText = (node: Node): string =>
+  isExpression(node) && node.data?.estree?.body.length !== 0 ? `{${node.value}}` : "";
+
+function headingText(node: Element, keepExpressionsAsText: boolean): string {
   let value = "";
   // Like rehype-flexible-slug, collect text without image alt text or footnote labels.
   visit(node, function (child): VisitorResult {
     if (isFootnoteReference(child)) return SKIP;
     if (child.type === "text") value += child.value;
+    if (keepExpressionsAsText) value += expressionText(child);
     return;
   });
   return value;
@@ -123,6 +147,7 @@ export function generateTocItemsFromHast(
     skipParents,
     exclude,
     after,
+    keepExpressionsAsText = false,
   } = options ?? {};
   const excludeFilter =
     exclude &&
@@ -147,7 +172,7 @@ export function generateTocItemsFromHast(
     const depth = headingRank(node) as HeadingDepth | undefined;
     if (depth === undefined) return;
 
-    const value = headingText(node);
+    const value = headingText(node, keepExpressionsAsText);
     const parentIncluded = !includeParentsFilter || includeParentsFilter(parent);
     const parentSkipped = !!skipParentsFilter && skipParentsFilter(parent);
     const parentAllowed = parentIncluded && !parentSkipped;

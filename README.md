@@ -343,6 +343,7 @@ type FlexibleTocOptions = {
   skipParents?: Test;
   exclude?: string | string[];
   after?: string;
+  keepExpressionsAsText?: boolean;
   callback?: (toc: TocItem[]) => undefined;
 };
 ```
@@ -359,6 +360,7 @@ All options are optional.
 | `skipParents`    | Not provided | Disallowed immediate parents                   |
 | `exclude`        | Not provided | Heading text patterns to exclude               |
 | `after`          | Not provided | Section after which collection starts          |
+| `keepExpressionsAsText`| `false`      | Keep MDX expressions as text in the `value`    |
 | `callback`       | Not provided | Callback for inspecting or modifying TOC items |
 
 ### `tocName`
@@ -434,6 +436,25 @@ It is a string option for indicating a heading section after which the TOC items
 ```
 
 The section boundaries are determined before checking the heading ID, level or exclude filter. Thus, a heading without an ID can mark the start or end of the section without itself being included in the TOC. If the matching section is not found, or no heading follows the end of the section, the TOC is empty.
+
+### `keepExpressionsAsText`
+
+It is a boolean option for MDX. The value of an expression in a heading, like `## Hi {name}`, is known only when the page is rendered, so it is not in the `value` of the TOC item. When the option is `true`, the expression is kept in the `value` as it is written, the same as in markdown.
+
+```js
+.use(rehypeFlexibleSlug, { keepExpressionsAsText: true })
+.use(rehypeFlexibleToc, { keepExpressionsAsText: true })
+```
+
+| Heading | `value` by default | `value` with the option | `href` |
+| --- | --- | --- | --- |
+| `## Hi {name}` | `"Hi "` | `"Hi {name}"` | `#hi-name` |
+| `## {frontmatter.title}` | `""` | `"{frontmatter.title}"` | `#frontmattertitle` |
+| `## Hi {/* comment */}` | `"Hi "` | `"Hi "` | `#hi-` |
+
+- The `href` is always the ID of the heading, so use the option of the same name in `rehype-flexible-slug` too. Without it, a heading that is only an expression may have an empty ID, and it is not in the TOC.
+- It keeps the code of the expression, not its value. If you need the value, wrap both plugins with [`unified-mdx-expression-values`](https://www.npmjs.com/package/unified-mdx-expression-values).
+- The `exclude` and `after` options match this text too.
 
 ### `callback`
 

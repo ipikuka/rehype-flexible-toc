@@ -53,10 +53,17 @@ describe("public types", () => {
       | "skipParents"
       | "exclude"
       | "after"
+      | "keepExpressionsAsText"
       | "callback"
     >();
     expectTypeOf<keyof GenerateTocItemsOptions>().toEqualTypeOf<
-      "maxDepth" | "skipLevels" | "includeParents" | "skipParents" | "exclude" | "after"
+      | "maxDepth"
+      | "skipLevels"
+      | "includeParents"
+      | "skipParents"
+      | "exclude"
+      | "after"
+      | "keepExpressionsAsText"
     >();
     expectTypeOf<Prettify<PartiallyRequired<{ a?: string; b?: number }, "a">>>().toEqualTypeOf<{
       a: string;
